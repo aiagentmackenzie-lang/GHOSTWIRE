@@ -1,3 +1,20 @@
+# Supply-chain quarantine (2026-12-11).
+#
+# `cooldown` withholds a version from VERSION updates until it is `default-days`
+# old. GitHub's built-in default is 3 days; 7 makes it explicit and matches the
+# 7-day `min-release-age` the English for Work app runs in `.npmrc` — one number
+# fleet-wide instead of two.
+#
+# Why it matters: every 2025-26 compromise that mattered was yanked within hours
+# of publication (chalk/debug 1-5h, axios 1.14.1 hours, TanStack 4.5h, the
+# Oct-26 @subql/tensorlake wave <2h). A 7-day quarantine means the registry has
+# removed it before Dependabot can propose it.
+#
+# It is NOT a brake on CVE fixes: GitHub applies cooldown to version updates
+# only, and security updates bypass it by design.
+#
+# Do not lower this to 0 to unblock a bump — if a release is urgent, say why in
+# the PR diff.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -5,6 +22,8 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     # Pin ja4plus to a compatible range; major bumps need API-dict review.
     groups:
       python-deps:
@@ -14,6 +33,8 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     groups:
       server-deps:
         patterns: ["*"]
@@ -21,3 +42,5 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
