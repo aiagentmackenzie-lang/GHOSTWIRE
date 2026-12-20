@@ -98,6 +98,16 @@ loads `/`, defeating API auth — fixed in v0.2.1).
 
 ### Dashboard + API server (optional)
 
+![GHOSTWIRE dashboard: a detected C2 beacon, with the frame, rule and measured jitter shown behind the verdict](docs/screenshots/dashboard-analysis.jpg)
+
+Every number on that screen is traceable. The `0.750 / HIGH` row is one
+conversation (`192.168.1.50:49152 → 185.220.101.34:443`); the Finding Inspector
+below it names the frame (`frame 2`), the rule (`beacon.timing_heuristic#1`),
+the observed value (jitter 0.004, 60 packets spanning 1740 s) and what the
+result cannot see. The *Demo data* button loads a synthetic sample that stays
+labelled as synthetic for as long as it is on screen — it is not an analysis of
+a capture.
+
 ```bash
 # Install server/dashboard deps
 npm install
@@ -105,6 +115,13 @@ npm install
 # Launch both the API server (loopback :3001) and the dashboard (:5173)
 ./start.sh
 ```
+
+> **Dev-mode key prompt.** The dashboard gates its UI on an API key and stores
+> it in the browser only. When the server is run *without*
+> `GHOSTWIRE_API_KEY` (loopback dev), any non-empty string unlocks it. To skip
+> the prompt entirely for local development, start Vite with
+> `VITE_API_TOKEN=demo` — never set that in a build you ship, because it is
+> compiled into the bundle.
 
 Then open `http://localhost:5173`. The API server binds `127.0.0.1` by default
 and reads PCAPs only from `samples/` unless `GHOSTWIRE_ALLOWED_DIRS` is set. To

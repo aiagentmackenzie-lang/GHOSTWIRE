@@ -19,6 +19,20 @@ RUN npm ci
 COPY dashboard/ ./
 RUN npm run build
 
+# ── Stage 2b: server node_modules ───────────────────────────────────────────
+# `better-sqlite3` is a native addon. When a matching prebuild is not resolved it
+# falls back to `node-gyp rebuild`, and the runtime stage (node:22-slim) has no
+# `make`/`g++` — the build died with `gyp ERR! not found: make`. Build the tree
+# here where the toolchain exists and copy only the result into the runtime, so
+# the shipped image still carries no compiler.
+FROM node:22-slim AS serverdeps
+WORKDIR /app
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+RUN npm ci
+
 # ── Stage 3: runtime (Node + Python) ─────────────────────────────────────────
 FROM node:22-slim AS final
 # Python runtime + pip (scapy/dpkt/ja4plus are pure Python, no native build).
@@ -33,9 +47,9 @@ COPY --from=wheel /wheels/ghostwire-*.whl /tmp/
 RUN pip3 install --no-cache-dir --break-system-packages /tmp/ghostwire-*.whl \
  && rm /tmp/ghostwire-*.whl
 
-# Server deps (includes tsx, used to run server/index.ts).
-COPY package.json package-lock.json ./
-RUN npm ci
+# Server deps (includes tsx, used to run server/index.ts). Compiled in
+# `serverdeps`; only the resolved tree is copied, never the toolchain.
+COPY --from=serverdeps /app/node_modules ./node_modules
 COPY server/ server/
 
 # Built dashboard assets, served by the server at / (Phase 5).

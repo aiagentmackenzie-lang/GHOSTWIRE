@@ -21,3 +21,12 @@ BUG_CATALOG.md
 GHOSTWIRE_AUDIT_*.md
 PRODUCTION_PLAN.md
 DASHBOARD_FIX_PLAN.md
+
+# Not used by this project (pip-based install; no [tool.uv] config) — stray `uv lock` artifact.
+uv.lock
+
+# Runtime state written by the API: SQLite job store + append-only audit log.
+# Nothing under data/ is tracked; without this, running the server makes
+# data/jobs.sqlite and data/audit.jsonl (analysed capture names, verdicts)
+# committable.
+data/

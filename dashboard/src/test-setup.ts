@@ -17,6 +17,13 @@ class MemStorage {
 }
 
 const polyfill = new MemStorage()
-;(globalThis as any).localStorage = polyfill
-;(globalThis as any).window ||= {}
-;(globalThis as any).window.localStorage = polyfill
+
+// Type the globals we reach for instead of casting to `any` (the lint gate
+// forbids `any`). A blanket `any` would also hide a typo in a property name.
+const globals = globalThis as unknown as {
+  localStorage: Storage
+  window?: { localStorage: Storage }
+}
+globals.localStorage = polyfill as unknown as Storage
+globals.window ||= {} as { localStorage: Storage }
+globals.window.localStorage = polyfill as unknown as Storage

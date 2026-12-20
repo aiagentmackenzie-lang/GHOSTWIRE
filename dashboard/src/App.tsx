@@ -10,6 +10,11 @@ import type { AnalysisData, Compatibility } from './types'
 
 const MISSING = 'unavailable'
 
+// Module scope, not a component local: a helper re-created on every render
+// becomes an inferred dependency of every useCallback that calls it, which
+// React Compiler cannot reconcile with the written dependency arrays.
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
 function Stat({ label, value, unit, color }: {
   label: string; value: string | number; unit?: string; color?: string
 }) {
@@ -56,11 +61,14 @@ function App() {
   // API base. Defaults to same-origin so the dashboard served by the server
   // (Phase 5) just works; in dev, set VITE_API_BASE=http://localhost:3001.
   const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
-  const authHeaders = (): Record<string, string> => {
+  // Memoized: three useCallbacks below call it. Without a stable identity React
+  // Compiler cannot preserve their memoization (the lint gate reports
+  // `preserve-manual-memoization`), and their dependency arrays drifted from
+  // the real dependencies.
+  const authHeaders = useCallback((): Record<string, string> => {
     const t = apiKey || (import.meta.env.VITE_API_TOKEN as string | undefined)
     return t ? { Authorization: `Bearer ${t}` } : {}
-  }
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  }, [apiKey])
 
   const connectKey = () => {
     const k = keyInput.trim()
@@ -84,11 +92,28 @@ function App() {
       const data = await res.json()
       setJobs((data.jobs || []).slice(0, 8))
     } catch { /* list is a convenience; analysis does not depend on it */ }
-  }, [API_BASE, apiKey])
+  }, [API_BASE, authHeaders])
 
   // Only query the job list once a key is available; otherwise the first
-  // paint fires an avoidable 401.
-  useEffect(() => { if (hasKey) void loadJobs() }, [loadJobs, hasKey])
+  // paint fires an avoidable 401. Deferred by a task: `loadJobs` is async, so
+  // its setState already lands after an await, but the lint gate cannot see
+  // through the call and rejects a sync-looking setState in an effect body.
+  // Deferring is also what we want — it keeps the first paint free of a fetch.
+  useEffect(() => {
+    if (!hasKey) return
+    const t = setTimeout(() => { void loadJobs() }, 0)
+    return () => clearTimeout(t)
+  }, [loadJobs, hasKey])
+
+  // Declared before its first caller: `openJob` below uses it, and the lint
+  // gate (react-hooks) rejects a reference to a `const` in its temporal dead
+  // zone. It worked at runtime only because the callback fires after render.
+  const handle401 = useCallback((msg: string) => {
+    localStorage.removeItem(STORAGE_KEY)
+    setApiKey('')
+    setError(msg)
+    setLoading(false)
+  }, [])
 
   // Reopen a saved job. The API returns the normalized view plus a
   // compatibility verdict, so a 0.2.x summary renders with its recorded values
@@ -114,14 +139,7 @@ function App() {
       setError('Failed to load the saved job.')
       setLoading(false)
     }
-  }, [API_BASE, apiKey])
-
-  const handle401 = (msg: string) => {
-    localStorage.removeItem(STORAGE_KEY)
-    setApiKey('')
-    setError(msg)
-    setLoading(false)
-  }
+  }, [API_BASE, authHeaders, handle401])
 
   const runAnalysis = useCallback(async (path: string) => {
     setLoading(true)
@@ -179,7 +197,7 @@ function App() {
       setError('Failed to connect to GHOSTWIRE API. Is the server running?')
       setLoading(false)
     }
-  }, [API_BASE, apiKey])
+  }, [API_BASE, authHeaders, handle401, loadJobs])
 
   // Demo data. It is synthetic and is marked as such for as long as it is on
   // screen — the 0.2.x button presented invented charts as if they described

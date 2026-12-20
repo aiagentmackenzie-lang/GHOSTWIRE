@@ -90,6 +90,8 @@ jobs:
           cache-dependency-path: dashboard/package-lock.json
       - run: npm ci
         working-directory: dashboard
+      - run: npm run lint
+        working-directory: dashboard
       - run: npm run test
         working-directory: dashboard
       - run: npx tsc --noEmit -p tsconfig.app.json
